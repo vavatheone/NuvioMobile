@@ -26,6 +26,11 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-37.1" "platform-tools"
       - uses: gradle/actions/setup-gradle@v4
       - name: Build source APK
+        # Public anonymous client configuration, documented by the NuvioForLinux fork.
+        # This is not a user session token or service-role key.
+        env:
+          NUVIO_SUPABASE_URL: 'https://api.nuvio.tv'
+          NUVIO_SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzgxNTIxMzQ2LCJleHAiOjE5MzkyMDEzNDZ9.tmQaj682pwzehpqlgCDMnySOqiUvpgRbrE43T4VJpDI'
         run: |
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
           chmod +x gradlew
