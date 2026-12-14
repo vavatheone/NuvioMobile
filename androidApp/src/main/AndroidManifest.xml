@@ -12,6 +12,10 @@
         android:name="android.hardware.wifi"
         android:required="false" />
 
+    <queries>
+        <package android:name="local.quest.immiviobridge" />
+    </queries>
+
     <application
         android:name="com.nuvio.app.NuvioApplication"
         android:allowBackup="false"
