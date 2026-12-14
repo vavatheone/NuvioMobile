@@ -1,0 +1,32 @@
+name: Quest external player test build
+on:
+  workflow_dispatch:
+  push:
+    branches: [quest-external-player]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-37" "platforms;android-37.1" || sdkmanager "platforms;android-37"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build source APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :androidApp:assembleFullDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nuvio-Quest-test
+          path: androidApp/build/outputs/apk/full/debug/*.apk
+          if-no-files-found: error
