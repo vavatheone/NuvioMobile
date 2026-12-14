@@ -13,6 +13,9 @@ import java.io.File
 import java.net.URI
 
 private const val AndroidSystemPlayerId = "android_system"
+private const val ImmivioBridgePlayerId = "immivio_bridge"
+private const val ImmivioBridgePackage = "local.quest.immiviobridge"
+private const val ImmivioBridgeActivity = "local.quest.immiviobridge.BridgeActivity"
 
 internal actual object ExternalPlayerPlatform {
     private var appContext: Context? = null
@@ -21,15 +24,27 @@ internal actual object ExternalPlayerPlatform {
         appContext = context.applicationContext
     }
 
-    actual fun defaultPlayerId(): String? = AndroidSystemPlayerId
+    private fun bridgeInstalled(): Boolean =
+        appContext?.let { context ->
+            runCatching {
+                context.packageManager.getActivityInfo(
+                    android.content.ComponentName(ImmivioBridgePackage, ImmivioBridgeActivity), 0
+                ).enabled
+            }.getOrDefault(false)
+        } ?: false
 
-    actual fun availablePlayers(): List<ExternalPlayerApp> =
-        listOf(
-            ExternalPlayerApp(
-                AndroidSystemPlayerId,
-                runBlocking { getString(Res.string.external_player_android_system) },
-            ),
-        )
+    actual fun defaultPlayerId(): String? =
+        if (bridgeInstalled()) ImmivioBridgePlayerId else AndroidSystemPlayerId
+
+    actual fun availablePlayers(): List<ExternalPlayerApp> = buildList {
+        if (bridgeInstalled()) {
+            add(ExternalPlayerApp(ImmivioBridgePlayerId, "Immivio Bridge (Quest)"))
+        }
+        add(ExternalPlayerApp(
+            AndroidSystemPlayerId,
+            runBlocking { getString(Res.string.external_player_android_system) },
+        ))
+    }
 
     actual fun open(
         request: ExternalPlayerPlaybackRequest,
@@ -38,7 +53,7 @@ internal actual object ExternalPlayerPlatform {
         val context = appContext ?: return ExternalPlayerOpenResult.Failed
         val uri = request.sourceUrl.toExternalPlaybackUri(context)
             ?: return ExternalPlayerOpenResult.Failed
-        val intent = buildExternalPlayerIntent(context, request, uri).apply {
+        val intent = buildExternalPlayerIntent(context, request, uri, playerId).apply {
             // Required when launching from application context (fire-and-forget path)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
@@ -60,7 +75,7 @@ internal actual object ExternalPlayerPlatform {
         val context = appContext ?: return ExternalPlayerIntentResult.Failed
         val uri = request.sourceUrl.toExternalPlaybackUri(context)
             ?: return ExternalPlayerIntentResult.Failed
-        val intent = buildExternalPlayerIntent(context, request, uri)
+        val intent = buildExternalPlayerIntent(context, request, uri, playerId)
         return ExternalPlayerIntentResult.Success(intent)
     }
 
@@ -68,9 +83,17 @@ internal actual object ExternalPlayerPlatform {
         context: Context,
         request: ExternalPlayerPlaybackRequest,
         uri: Uri,
+        playerId: String?,
     ): Intent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(uri, request.sourceUrl.videoMimeType())
         addCategory(Intent.CATEGORY_DEFAULT)
+        if ((playerId ?: defaultPlayerId()) == ImmivioBridgePlayerId &&
+            bridgeInstalled() &&
+            (uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) &&
+            request.sourceUrl.videoMimeType().startsWith("video/")
+        ) {
+            setClassName(ImmivioBridgePackage, ImmivioBridgeActivity)
+        }
         if (uri.scheme.equals("content", ignoreCase = true)) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
